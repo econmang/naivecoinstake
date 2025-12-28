@@ -1,63 +1,42 @@
 package main
 
 import (
-	"crypto/sha256"
-	"encoding/binary"
 	"fmt"
-	"time"
+	"naivecoinstake/block"
 )
 
-type Block struct {
-	Index uint64
-	Data string
-	Timestamp time.Time
-	PreviousHash []byte
-	Hash []byte
-}
-
-func GenerateBlock(prevBlock *Block, newData string) Block {
-	newB := Block {
-		Index: prevBlock.Index + 1,
-		Data: newData,
-		Timestamp: time.Now(),
-		PreviousHash: prevBlock.Hash,
-	}
-	newB.Hash = newB.CalculateHash()
-	return newB
-}
-
-func (b *Block) PrintBlock() {
-	fmt.Println("----------------")
-	fmt.Printf("Index: %d\nData: %s\nTimestamp: %s\nPreviousHash: %x\nHash: %x\n", b.Index, b.Data, b.Timestamp.String(), b.PreviousHash, b.Hash)
-}
-
-func (b *Block) CalculateHash() []byte {
-	sh := sha256.New()
-
-	// make necessary clock conversions
-	unixT := b.Timestamp.Unix()
-	nanoT := b.Timestamp.Nanosecond()
-
-	// hash data
-	binary.Write(sh, binary.LittleEndian, b.Index)
-	sh.Write([]byte(b.Data))
-	binary.Write(sh, binary.LittleEndian, unixT)
-	binary.Write(sh, binary.LittleEndian, nanoT)
-	sh.Write(b.PreviousHash)
-
-	return sh.Sum(nil)
-}
 
 func main() {
-	var blockChain []Block = []Block{}
+	var blockChain []block.Block = []block.Block{}
 
-	genesisBlock := Block { Index: 1, Data: "FirstBlock", Timestamp: time.Now(), PreviousHash: nil, Hash: nil }
+	genesisBlock := block.GenerateBlock(nil, "FirstBlock")
 	genesisBlock.Hash = genesisBlock.CalculateHash()
 
 	blockChain = append(blockChain, genesisBlock)
-	blockChain = append(blockChain, GenerateBlock(&genesisBlock, "SecondBlock"))
+	blockChain = append(blockChain, block.GenerateBlock(&genesisBlock, "SecondBlock"))
+
+	testBlock := block.GenerateBlock(&genesisBlock, "BadBlock")
+	if block.IsValidNewBlock(testBlock, blockChain) {
+		blockChain = append(blockChain, testBlock)
+		fmt.Println("Bad Block added incorrectly")
+	} else {
+		fmt.Println("Bad Block caught")
+	}
+	thirdBlock := block.GenerateBlock(&blockChain[1], "ThirdBlock")
+	if block.IsValidNewBlock(thirdBlock, blockChain) {
+		blockChain = append(blockChain, thirdBlock)
+		fmt.Println("Third Block added correctly")
+	} else {
+		fmt.Println("Third Block failed to add")
+	}
 
 	for _, b :=  range blockChain {
-		b.PrintBlock()
+		fmt.Printf("------------\n%s", b.ToString())
+	}
+	val, err := block.ValidateBlockChain(blockChain)
+	if err != nil {
+		fmt.Printf("\n%t\n%s", val, err.Error())
+	} else {
+		fmt.Println("\nBlockchain is valid")
 	}
 }
